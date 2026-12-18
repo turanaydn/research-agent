@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,11 @@ from research_agent.tools.state import Source
 from research_agent.tracing import Tracer
 
 runner = CliRunner()
+
+
+def plain(text: str) -> str:
+    """Strip ANSI colour codes (Typer forces colours when GITHUB_ACTIONS is set)."""
+    return re.sub(r"\x1b\[[0-9;]*m", "", text)
 
 
 @pytest.fixture(autouse=True)
@@ -32,14 +38,14 @@ def clean_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 def test_version() -> None:
     result = runner.invoke(cli.app, ["--version"])
     assert result.exit_code == 0
-    assert __version__ in result.output
+    assert __version__ in plain(result.output)
 
 
 def test_help_lists_options() -> None:
     result = runner.invoke(cli.app, ["--help"])
     assert result.exit_code == 0
     for option in ("--depth", "--max-sources", "--lang", "--output"):
-        assert option in result.output
+        assert option in plain(result.output)
 
 
 def test_missing_configuration_exits_with_code_2() -> None:
@@ -92,4 +98,4 @@ def test_successful_run_saves_report_and_trace(
     assert len(reports) == 1
     assert "Claim [1]." in reports[0].read_text(encoding="utf-8")
     assert (tmp_path / "runs" / "cli-test.jsonl").exists()
-    assert "Run summary" in result.output
+    assert "Run summary" in plain(result.output)
